@@ -188,6 +188,11 @@ class AppPreferencesSerializer
                                     ExperimentalPreference.PreferDolbyVisionOverHdr10Plus.defaultValue
                                 convertDolbyVisionProfile7 =
                                     ExperimentalPreference.ConvertDolbyVisionProfile7.defaultValue
+                                // Carries the Live TV AAC fix (AacAwareHlsExtractorFactory),
+                                // which affected channels need to have any audio at all.
+                                // Must be set here: this assignment replaces the whole
+                                // message, so setting it elsewhere is silently discarded.
+                                iptvAudioRecoveryEnabled = true
                             }.build()
                 }.build()
 
