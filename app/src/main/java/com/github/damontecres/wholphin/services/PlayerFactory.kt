@@ -33,6 +33,7 @@ import com.github.damontecres.wholphin.preferences.MediaExtensionStatus
 import com.github.damontecres.wholphin.preferences.PlayerBackend
 import com.github.damontecres.wholphin.preferences.enabled
 import com.github.damontecres.wholphin.preferences.get
+import com.github.damontecres.wholphin.preferences.iptvAudioRecoveryEnabledOrDefault
 import com.github.damontecres.wholphin.services.hilt.AuthOkHttpClient
 import com.github.damontecres.wholphin.util.BitstreamFilter
 import com.github.damontecres.wholphin.util.BitstreamFilteringCodecAdapterFactory
@@ -109,7 +110,7 @@ class PlayerFactory
                                 deviceProfileService.mediaCodecCapabilitiesTest,
                             )
                         val iptvRecovery =
-                            appPreferences.experimentalPreferences.enabled { iptvAudioRecoveryEnabled }
+                            appPreferences.experimentalPreferences.enabled { iptvAudioRecoveryEnabledOrDefault() }
                         Timber.v(
                             "extensions=%s, assPlaybackMode=%s, convertDolbyVisionProfile7=%s, iptvRecovery=%s",
                             extensions,
