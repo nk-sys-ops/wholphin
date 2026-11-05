@@ -59,6 +59,7 @@ class AppPreferencesSerializerTest {
 
             assertTrue("enabled should remain true", migrated.enabled)
             assertFalse("dv (tag 5) must be reset to false", migrated.preferDolbyVisionOverHdr10Plus)
+            assertFalse("convert_dolby_vision_profile_7 (tag 6) must be reset to false", migrated.convertDolbyVisionProfile7)
             assertTrue("iptv (1001) must be migrated as true", migrated.iptvAudioRecoveryEnabled)
             assertTrue("iptv (1001) presence must be set", migrated.hasIptvAudioRecoveryEnabled())
             assertTrue("ts (1002) must be migrated as true", migrated.tsDirectPlay)
@@ -148,5 +149,70 @@ class AppPreferencesSerializerTest {
             assertTrue("user-set ts=true must be preserved", reloaded.tsDirectPlay)
             assertTrue("marker must remain set", reloaded.hasForkPrefsVersion())
             assertEquals(1, reloaded.forkPrefsVersion)
+        }
+
+    @Test
+    fun `fork_prefs_version gte 1 with upstream field 6 and MCT prefs set preserves all values`() =
+        runTest {
+            val savedPrefs =
+                serializer
+                    .readFrom(ByteArrayInputStream(ByteArray(0)))
+                    .updateExperimentalPreferences {
+                        enabled = true
+                        preferDolbyVisionOverHdr10Plus = true
+                        convertDolbyVisionProfile7 = true
+                        iptvAudioRecoveryEnabled = true
+                        tsDirectPlay = false
+                        mctScheduleUrl = "http://192.0.2.10:8080"
+                        mctScheduleToken = "test-placeholder-token"
+                    }
+
+            val savedOut = ByteArrayOutputStream()
+            serializer.writeTo(savedPrefs, savedOut)
+            val wireBytes = savedOut.toByteArray()
+
+            val reloaded = serializer.readFrom(ByteArrayInputStream(wireBytes)).experimentalPreferences
+            assertTrue("enabled must stay true", reloaded.enabled)
+            assertTrue("upstream field 5 must stay true", reloaded.preferDolbyVisionOverHdr10Plus)
+            assertTrue(
+                "upstream field 6 (convertDolbyVisionProfile7) must be preserved when fork_prefs_version >= 1",
+                reloaded.convertDolbyVisionProfile7,
+            )
+            assertTrue("fork field 1001 (iptv) must stay true", reloaded.iptvAudioRecoveryEnabled)
+            assertFalse("fork field 1002 (tsDirectPlay) must stay false", reloaded.tsDirectPlay)
+            assertEquals(1, reloaded.forkPrefsVersion)
+            assertEquals("http://192.0.2.10:8080", reloaded.mctScheduleUrl)
+            assertEquals("test-placeholder-token", reloaded.mctScheduleToken)
+
+            // Also verify direct helper path when 1001/1002 are omitted on wire but fork_prefs_version >= 1
+            val sparseExpBytes =
+                buildRawExperimentalBytes {
+                    writeBool(1, true)
+                    writeBool(6, true) // upstream convert_dolby_vision_profile_7
+                    writeInt32(1003, 1) // fork_prefs_version = 1
+                    writeString(1004, "http://192.0.2.10:8080")
+                }
+            val sparseReloaded =
+                serializer
+                    .readFrom(ByteArrayInputStream(wrapInAppPreferences(sparseExpBytes)))
+                    .experimentalPreferences
+            assertTrue(
+                "upstream field 6 must survive sparse backfill when fork_prefs_version >= 1",
+                sparseReloaded.convertDolbyVisionProfile7,
+            )
+            assertTrue("missing 1001 backfills to default true", sparseReloaded.iptvAudioRecoveryEnabled)
+            assertFalse("missing 1002 backfills to default false", sparseReloaded.tsDirectPlay)
+            assertEquals("http://192.0.2.10:8080", sparseReloaded.mctScheduleUrl)
+
+            val directBytesHelper =
+                AppPreferencesSerializer.migrateExperimentalPreferencesBytes(
+                    rawExpBytes = sparseExpBytes,
+                    isPresentInAppPrefs = true,
+                )
+            assertTrue(
+                "migrateExperimentalPreferencesBytes must also preserve field 6 when version >= 1",
+                directBytesHelper.convertDolbyVisionProfile7,
+            )
+            assertEquals("http://192.0.2.10:8080", directBytesHelper.mctScheduleUrl)
         }
 }
