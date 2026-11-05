@@ -640,6 +640,11 @@ class PlaybackViewModel
         ): Unit =
             withContext(WholphinDispatchers.IO) {
                 val itemId = item.id
+                val effectiveMaxBitrate =
+                    maxBitrate.takeIf { it > 0 }
+                        ?: preferences.appPreferences.playbackPreferences.maxBitrate
+                            .takeIf { it > 0 }
+                        ?: AppPreference.DEFAULT_BITRATE
 
                 trackChangeListener?.let { onMain { player.removeListener(it) } }
                 trackChangeListener = null
@@ -648,7 +653,7 @@ class PlaybackViewModel
                     if (currentPlayback.item.id == item.id &&
                         currentPlayback.playMethod == PlayMethod.DIRECT_PLAY &&
                         enableDirectPlay &&
-                        state.value.maxBitrate == maxBitrate
+                        state.value.maxBitrate == effectiveMaxBitrate
                     ) {
                         val wasSuccessful =
                             changeStreamsDirectPlay(
@@ -692,12 +697,12 @@ class PlaybackViewModel
                     enableDirectPlay,
                     enableDirectStream,
                     positionMs,
-                    maxBitrate,
+                    effectiveMaxBitrate,
                     requestSourceId,
                     isInfiniteStream,
                     isInProgressRecording,
                 )
-                _state.update { it.copy(maxBitrate = maxBitrate) }
+                _state.update { it.copy(maxBitrate = effectiveMaxBitrate) }
 
                 val response by
                     api.mediaInfoApi
@@ -710,6 +715,7 @@ class PlaybackViewModel
                                         deviceProfileService.getOrCreateDeviceProfile(
                                             preferences.appPreferences,
                                             serverRepository.currentServer?.serverVersion,
+                                            effectiveMaxBitrate,
                                         )
                                     } else {
                                         mpvDeviceProfile
@@ -719,7 +725,7 @@ class PlaybackViewModel
                                 subtitleStreamIndex = subtitleIndex,
                                 mediaSourceId = requestSourceId,
                                 alwaysBurnInSubtitleWhenTranscoding = false,
-                                maxStreamingBitrate = maxBitrate.toInt(),
+                                maxStreamingBitrate = effectiveMaxBitrate.toInt(),
                                 enableDirectPlay = enableDirectPlay,
                                 enableDirectStream = enableDirectStream,
                                 allowVideoStreamCopy = enableDirectStream,

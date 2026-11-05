@@ -13,6 +13,7 @@ import com.github.damontecres.wholphin.data.model.Playlist
 import com.github.damontecres.wholphin.data.model.PlaylistItem
 import com.github.damontecres.wholphin.data.model.SeriesTrackChoiceType
 import com.github.damontecres.wholphin.data.model.ServerUserConfig
+import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.PlaybackPreferences
 import com.github.damontecres.wholphin.preferences.ShowNextUpWhen
@@ -72,6 +73,7 @@ import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentDtoQueryResult
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.PlaybackInfoDto
 import org.jellyfin.sdk.model.api.PlaybackInfoResponse
 import org.jellyfin.sdk.model.extensions.inWholeTicks
 import org.jellyfin.sdk.model.extensions.ticks
@@ -912,5 +914,59 @@ class PlaybackViewModelTests {
             } finally {
                 viewModel.segmentJob?.cancel()
             }
+        }
+
+    @Test
+    fun `Fallback maxBitrate is default and in-playback changeMaxBitrate wins for session`() =
+        runTest(testDispatcher) {
+            // Unset maxBitrate (0L in proto3) must fall back to AppPreference.DEFAULT_BITRATE
+            setupPreferences {
+                cinemaMode = false
+                maxBitrate = 0L
+            }
+            coEvery { mockUserLibraryApi.getItem(movie.id) } returns successResponse(movie)
+            val postedInfoCalls = mutableListOf<PlaybackInfoDto>()
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), capture(postedInfoCalls)) } returns
+                successResponse(
+                    PlaybackInfoResponse(
+                        mediaSources = listOf(mediaSource),
+                        playSessionId = playSessionId,
+                    ),
+                )
+
+            val viewModel = createViewModel(Destination.Playback(movie.id, 0L))
+            Assert.assertEquals(AppPreference.DEFAULT_BITRATE, viewModel.state.value.maxBitrate)
+            Assert.assertEquals(1, postedInfoCalls.size)
+            Assert.assertEquals(
+                AppPreference.DEFAULT_BITRATE.toInt(),
+                postedInfoCalls[0].maxStreamingBitrate,
+            )
+            coVerify(exactly = 1) {
+                mockDeviceProfileService.getOrCreateDeviceProfile(
+                    any(),
+                    any(),
+                    AppPreference.DEFAULT_BITRATE,
+                )
+            }
+
+            // In-playback bitrate change wins for the session without mutating saved preferences
+            val sessionBitrate = 20 * AppPreference.MEGA_BIT
+            viewModel.changeMaxBitrate(sessionBitrate)
+            testScheduler.advanceUntilIdle()
+
+            Assert.assertEquals(sessionBitrate, viewModel.state.value.maxBitrate)
+            Assert.assertEquals(2, postedInfoCalls.size)
+            Assert.assertEquals(sessionBitrate.toInt(), postedInfoCalls[1].maxStreamingBitrate)
+            coVerify(exactly = 1) {
+                mockDeviceProfileService.getOrCreateDeviceProfile(
+                    any(),
+                    any(),
+                    sessionBitrate,
+                )
+            }
+            Assert.assertEquals(
+                0L,
+                mockUserPreferencesService.getCurrent().appPreferences.playbackPreferences.maxBitrate,
+            )
         }
 }

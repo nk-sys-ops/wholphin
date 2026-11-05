@@ -294,7 +294,9 @@ fun PlaybackDialog(
                 }
             BottomDialog(
                 choices = choices,
-                currentChoice = choices.firstOrNull { it.data == settings.maxBitrate },
+                currentChoice =
+                    choices.firstOrNull { it.data == settings.maxBitrate }
+                        ?: choices.firstOrNull { it.data == AppPreference.DEFAULT_BITRATE },
                 onDismissRequest = {
                     onControllerInteraction.invoke()
                     onDismissRequest.invoke()

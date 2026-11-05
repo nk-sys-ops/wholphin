@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.services
 
 import android.content.Context
+import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.AssPlaybackMode
 import com.github.damontecres.wholphin.preferences.ExperimentalPreferences
@@ -44,13 +45,18 @@ class DeviceProfileService
         suspend fun getOrCreateDeviceProfile(
             appPrefs: AppPreferences,
             serverVersion: ServerVersion?,
+            maxBitrateOverride: Long? = null,
         ): DeviceProfile =
             withContext(WholphinDispatchers.Default) {
                 val prefs = appPrefs.playbackPreferences
+                val effectiveMaxBitrate =
+                    maxBitrateOverride?.takeIf { it > 0 }
+                        ?: prefs.maxBitrate.takeIf { it > 0 }
+                        ?: AppPreference.DEFAULT_BITRATE
                 mutex.withLock {
                     val newConfig =
                         DeviceProfileConfiguration(
-                            maxBitrate = prefs.maxBitrate.toInt(),
+                            maxBitrate = effectiveMaxBitrate.toInt(),
                             overrides = prefs.overrides,
                             experimental = appPrefs.experimentalPreferences,
                             jellyfinTenEleven =
