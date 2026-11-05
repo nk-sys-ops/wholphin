@@ -453,7 +453,10 @@ class AppUpgradeHandler
                 }
             }
 
-            if (current.isEqualOrBefore(Version.fromString("1.0.8-0-g0"))) {
+            // Fork: upstream gates this on `current <= 1.0.8`, which never holds for a 1.0.9 -> 1.1.0
+            // upgrade, so the most recent server/user was not migrated and the app opened on Select Server.
+            // Run it whenever the deprecated fields are still set (they are cleared below, so it runs once).
+            if (appPreferences.data.firstOrNull()?.currentServerId?.isNotBlank() == true) {
                 try {
                     val prefs = appPreferences.data.firstOrNull()
                     val serverId = prefs?.currentServerId?.toUUIDOrNull()
