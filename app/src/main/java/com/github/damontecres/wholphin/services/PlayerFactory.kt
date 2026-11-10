@@ -141,6 +141,7 @@ class PlayerFactory
                             ).setEnableDecoderFallback(true)
                                 .setExtensionRendererMode(rendererMode)
 
+                        var sideloadSubtitleParserFactory: androidx.media3.extractor.text.SubtitleParser.Factory? = null
                         val defaultMediaSourceFactory =
                             if (useLibAss) {
                                 val renderType =
@@ -151,6 +152,7 @@ class PlayerFactory
                                     }
                                 assHandler = AssHandler(renderType)
                                 val assSubtitleParserFactory = AssSubtitleParserFactory(assHandler)
+                                sideloadSubtitleParserFactory = assSubtitleParserFactory
                                 renderersFactory = AssRenderersFactory(assHandler, renderersFactory)
                                 DefaultMediaSourceFactory(
                                     dataSourceFactory,
@@ -177,6 +179,7 @@ class PlayerFactory
                                 com.github.damontecres.wholphin.util.player.WholphinMediaSourceFactory(
                                     default = defaultMediaSourceFactory,
                                     dataSourceFactory = dataSourceFactory,
+                                    subtitleParserFactory = sideloadSubtitleParserFactory,
                                 )
                             } else {
                                 defaultMediaSourceFactory

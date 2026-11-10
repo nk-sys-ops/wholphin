@@ -886,6 +886,19 @@ class PlaybackViewModel
                             if (player is MpvPlayer && externalSubtitle != null) {
                                 // MpvPlayer may change tracks more than once to add external subtitles
                                 trackChangeListener?.let { player.addListener(it) }
+                            } else if (transcodeType != PlayMethod.DIRECT_PLAY) {
+                                // Wholphin fork: the server is already transcoding/streaming this item, so
+                                // asking again returns the same stream and the selection fails the same
+                                // way, restarting playback forever. Keep playing without the track.
+                                Timber.w(
+                                    "Track selection failed on %s, continuing without it (audioIndex=%s, subtitleIndex=%s)",
+                                    transcodeType,
+                                    audioIndex,
+                                    subtitleIndex,
+                                )
+                                viewModelScope.launchIO {
+                                    showToast(context, "Subtitles could not be loaded", Toast.LENGTH_LONG)
+                                }
                             } else {
                                 viewModelScope.launchIO {
                                     changeStreams(
